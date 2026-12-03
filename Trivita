@@ -1,0 +1,29 @@
+from PIL import Image
+from pathlib import Path
+import shutil, zipfile, os
+
+base = Path("/mnt/data/trivita_site")
+assets = base / "assets"
+assets.mkdir(exist_ok=True)
+
+# The two photos attached by the user:
+# IMG_...022 = oak cutting board; IMG_...581 = geometric firewood rack.
+photo_map = {
+    "/mnt/data/IMG_20261203_135855_022.jpg": assets / "oak-board.jpg",
+    "/mnt/data/IMG_20261203_135855_581.jpg": assets / "firewood-rack.jpg",
+}
+for src, dst in photo_map.items():
+    with Image.open(src) as im:
+        im.convert("RGB").save(dst, "JPEG", quality=92, optimize=True)
+
+# Rebuild the distributable archive with the HTML and both real image files.
+zip_path = Path("/mnt/data/TRIVITA_website_v1_photos.zip")
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    for p in sorted(base.rglob("*")):
+        if p.is_file():
+            zf.write(p, p.relative_to(base.parent))
+
+print("Created:", zip_path, zip_path.stat().st_size)
+print("Assets:")
+for p in assets.iterdir():
+    print(p.name, p.stat().st_size)
