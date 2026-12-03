@@ -1,0 +1,116 @@
+
+* `GITHUB_TOKEN` для публикации пакетов, связанных с репозиторием рабочих процессов.
+* personal access token (classic) с по крайней мере `read:packages` областью действия для установки пакетов, связанных с другими частными репозиториями (`GITHUB_TOKEN` можно использовать, если репозиторий предоставлен доступ на чтение к пакету. См [. раздел AUTOTITLE](/ru/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Дополнительные сведения об `GITHUB_TOKEN` использовании в рабочих процессах см. в GitHub Actions разделе [Использование GITHUB\_TOKEN для проверки подлинности в рабочих процессах](/ru/actions/tutorials/authenticate-with-github_token#using-the-github_token-in-a-workflow).
+
+### Проверка подлинности с помощью personal access token
+
+Необходимо использовать personal access token (classic) с соответствующими областями для публикации и установки пакетов в GitHub Packages. Дополнительные сведения см. в разделе [Введение в GitHub Packages](/ru/packages/learn-github-packages/introduction-to-github-packages#authenticating-to-github-packages).
+
+Вы можете пройти проверку подлинности в GitHub Packages с помощью Apache Maven, изменив *файл \~/.m2/settings.xml* , чтобы включить данные personal access token (classic). Создайте новый файл *\~/.m2/settings.xml*, если он не существует.
+
+`servers` В теге добавьте дочерний `server` тег с `id`именем пользователя , заменив имя пользователя GitHub и токен personal access token.
+
+В теге `repositories` настройте репозиторий, сопоставив `id` репозитория с `id`, добавленным в теге `server`, который содержит учетные данные. Замените  OWNER — именем личная учетная запись или организации, которая владеет репозиторием. Поскольку прописные буквы не поддерживаются, необходимо использовать строчные буквы для указания владельца репозитория, даже если имя пользователя или организации GitHub содержит прописные буквы.
+
+Для взаимодействия с несколькими репозиториями можно добавить каждый репозиторий в отдельный дочерний элемент `repository` тега `repositories`, сопоставив `id` каждого репозитория с учетными данными в теге `servers`.
+
+GitHub Packages поддерживает версии `SNAPSHOT` средства Apache Maven. Чтобы использовать репозиторий GitHub Packages для скачивания артефактов `SNAPSHOT`, включите SNAPSHOTS в POM используемого проекта или своем файле *\~/.m2/settings.xml*.
+
+```xml
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                      http://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+  <activeProfiles>
+    <activeProfile>github</activeProfile>
+  </activeProfiles>
+
+  <profiles>
+    <profile>
+      <id>github</id>
+      <repositories>
+        <repository>
+          <id>central</id>
+          <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
+        <repository>
+          <id>github</id>
+          <url>https://maven.pkg.github.com/OWNER/REPOSITORY</url>
+          <snapshots>
+            <enabled>true</enabled>
+          </snapshots>
+        </repository>
+      </repositories>
+    </profile>
+  </profiles>
+
+  <servers>
+    <server>
+      <id>github</id>
+      <username>USERNAME</username>
+      <password>TOKEN</password>
+    </server>
+  </servers>
+</settings>
+```
+
+## Публикация пакета
+
+По умолчанию GitHub публикует пакет в существующем репозитории с тем же именем, что и у пакета. Например, GitHub опубликует пакет с именем `com.example:test` в репозитории `OWNER/test`.
+
+> [!WARNING] Пакет Apache Maven должен соответствовать соглашению об именовании, поэтому `artifactId` поле должно содержать только строчные буквы, цифры или дефисы. Дополнительные сведения см. в разделе ["Соглашение об именовании](https://maven.apache.org/guides/mini/guide-naming-conventions.html) координат Maven" в документации по maven.apache.org. Если в имени артефакта используются прописные буквы, вы получите *ответ 422 Unprocessable Entity* .
+
+Чтобы опубликовать несколько пакетов в одном репозитории, можно включить URL-адрес репозитория в элемент `<distributionManagement>` файла *pom.xml*. GitHub сопоставит репозиторий на основе этого поля. Поскольку имя репозитория также является частью элемента `distributionManagement`, дополнительные действия по публикации нескольких пакетов в одном репозитории не требуются.
+
+Дополнительные сведения о создании пакета см. в [документации по maven.apache.org](https://maven.apache.org/guides/getting-started/maven-in-five-minutes.html).
+
+1. `distributionManagement` Измените элемент файла *pom.xml*, расположенного в каталоге пакета, заменив `OWNER` именем личная учетная запись или организации, которая владеет репозиторием и `REPOSITORY` именем репозитория, содержащего проект.
+
+   ```xml
+   <distributionManagement>
+      <repository>
+        <id>github</id>
+        <name>GitHub OWNER Apache Maven Packages</name>
+        <url>https://maven.pkg.github.com/OWNER/REPOSITORY</url>
+      </repository>
+   </distributionManagement>
+   ```
+
+2. Publish the package.
+
+   ```shell
+   mvn deploy
+   ```
+
+После публикации пакет можно просмотреть здесь: GitHub. Дополнительные сведения см. в разделе [Просмотр пакетов](/ru/packages/learn-github-packages/viewing-packages).
+
+## Установка пакета
+
+Чтобы установить пакет Apache Maven из GitHub Packages, измените файл *pom.xml*, включив в него пакет в качестве зависимости. Если вы хотите установить пакеты из любого репозитория для указанного владельца репозитория, используйте URL-адрес репозитория, например `https://maven.pkg.github.com/OWNER/*`. Дополнительные сведения об использовании *файла pom.xml* в проекте см. в статье ["Общие сведения о POM](https://maven.apache.org/guides/introduction/introduction-to-the-pom.html) " в документации Apache Maven.
+
+1. Пройдите проверку подлинности в GitHub Packages. Дополнительные сведения см. в разделе ["Проверка подлинности в GitHub Packages](#authenticating-to-github-packages).
+
+2. Добавьте зависимости пакета в элемент `dependencies` файла проекта *pom.xml*, заменив `com.example:test` своим пакетом.
+
+   ```xml
+   <dependencies>
+    <dependency>
+       <groupId>com.example</groupId>
+       <artifactId>test</artifactId>
+       <version>1.0.0-SNAPSHOT</version>
+     </dependency>
+   </dependencies>
+   ```
+
+3. Установите пакет .
+
+   ```shell
+   mvn install
+   ```
+
+## Дополнительные материалы
+
+* [Работа с реестром Gradle](/ru/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)
+* [Удаление и восстановление пакета](/ru/packages/learn-github-packages/deleting-and-restoring-a-package)
